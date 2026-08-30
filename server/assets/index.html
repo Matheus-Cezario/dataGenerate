@@ -1,103 +1,803 @@
-<html>  
-    <head>
-        <meta charset="utf-8"/>
-        <script src="wasm_exec.js"></script>
-        <link href="https://cdn.jsdelivr.net/npm/jsoneditor@9.7.4/dist/jsoneditor.min.css" rel="stylesheet" type="text/css">
-        <script src="https://cdn.jsdelivr.net/npm/jsoneditor@9.7.4/dist/jsoneditor.min.js"></script>
-    </head>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>dataGenerate — WebAssembly Mock Data Generator in Go</title>
+    
+    <!-- Dependencies -->
+    <script src="wasm_exec.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/jsoneditor@9.10.4/dist/jsoneditor.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/jsoneditor@9.10.4/dist/jsoneditor.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
     <style>
-        .container {
-            display: flex;
-            flex-direction: row;
-            height: 100%;
-            width: 100%;
-            gap: 5px;
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --border-color: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-color: #3b82f6;
+            --accent-hover: #2563eb;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --header-height: 64px;
         }
-        .jsonArea {
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        header {
+            height: var(--header-height);
+            background-color: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand i {
+            font-size: 24px;
+            color: var(--accent-color);
+        }
+
+        .brand-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .badge-wasm {
+            background: linear-gradient(135deg, #00ADD8 0%, #007D9C 100%);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Main Workspace */
+        .workspace {
             display: flex;
             flex: 1;
-            flex-direction: column;
-            gap: 5px;
+            padding: 16px;
+            gap: 16px;
+            height: calc(100vh - var(--header-height));
+            overflow: hidden;
         }
-        #inputJson, #outputJson{
+
+        .panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .panel-header {
+            padding: 10px 16px;
+            background: rgba(15, 23, 42, 0.6);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .panel-header .title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-primary);
+        }
+
+        .editor-container {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+        }
+
+        #inputJson, #outputJson {
             height: 100%;
             width: 100%;
         }
-        input {
-            padding: 5px;
-            border-width: 1px;
-            border-color: #CCCCCC;
-            color: #333;
-            border-style: solid;
-            border-radius: 5px;
-            box-shadow: 1px 1px 0px rgba(66,66,66,.2);
 
+        /* Customize JSONEditor Dark Theme */
+        .jsoneditor {
+            border: none !important;
         }
-        input:focus {
-            outline:none;
+        .jsoneditor-menu {
+            background-color: var(--bg-secondary) !important;
+            border-bottom: 1px solid var(--border-color) !important;
         }
 
-        button {
-            box-shadow: 1px 1px 0px 0px #276873;
-            background-color:#3882fa;
-            border-radius:5px;
-            border:1px solid #29668f;
-            display:inline-block;
-            cursor:pointer;
-            color:#ffffff;
-            font-family:Arial;
-            padding:5px 10px;
-            text-decoration:none;
-        }
-        button:hover {
-            background-color:#408c99;
-        }
-        button:active {
-            position:relative;
-            top:1px;
-        }
-        .qtdArea{
+        /* Control Toolbar */
+        .toolbar {
+            padding: 12px 16px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
             display: flex;
-            gap: 5px;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .form-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        input, select {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--accent-color);
+        }
+
+        input[type="number"] {
+            width: 70px;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background-color: var(--accent-color);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+            border-color: var(--text-secondary);
+        }
+
+        .btn-success {
+            background-color: var(--success-color);
+            color: #fff;
+        }
+        .btn-success:hover {
+            filter: brightness(1.1);
+        }
+
+        /* Stats & Badges */
+        .stats-badge {
+            font-size: 12px;
+            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            width: 80%;
+            max-width: 900px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 18px;
+            cursor: pointer;
+        }
+        .modal-close:hover {
+            color: var(--text-primary);
+        }
+
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .search-bar {
+            width: 100%;
+            padding: 10px 14px;
+            font-size: 14px;
+            border-radius: 8px;
+        }
+
+        .catalog-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 12px;
+        }
+
+        .catalog-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            cursor: pointer;
+            transition: border-color 0.2s, transform 0.1s;
+        }
+        .catalog-card:hover {
+            border-color: var(--accent-color);
+            transform: translateY(-2px);
+        }
+
+        .catalog-card .name {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--accent-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .catalog-card .category {
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            letter-spacing: 0.5px;
+        }
+
+        .catalog-card .desc {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+
+        .catalog-card .example {
+            font-size: 11px;
+            font-family: monospace;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px 6px;
+            border-radius: 4px;
+            color: #38bdf8;
+            margin-top: 4px;
+            word-break: break-all;
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2000;
+        }
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .toast.success i { color: var(--success-color); }
+        .toast.error i { color: var(--danger-color); }
+
+        @media (max-width: 768px) {
+            .workspace {
+                flex-direction: column;
+            }
+            .panel {
+                height: 50%;
+            }
         }
     </style>
-    <body>
-        <div class="container">
-            <div class="jsonArea">
-                <div id="inputJson"></div>
-                <div class="qtdArea">
-                    <input style="flex:8;" value="1" type="number" id="qtd">
-                    <button style="flex:2;" onclick="Generate()">Gerar</button>
+</head>
+<body>
+    <!-- Header -->
+    <header>
+        <div class="brand">
+            <i class="fa-solid fa-cube"></i>
+            <div class="brand-title">dataGenerate</div>
+            <span class="badge-wasm">WebAssembly</span>
+        </div>
+        <div class="header-actions">
+            <button class="btn btn-secondary" onclick="openCatalogModal()">
+                <i class="fa-solid fa-book-bookmark"></i> Cheatsheet
+            </button>
+            <a class="btn btn-secondary" href="https://github.com/Matheus-Cezario/dataGenerate" target="_blank">
+                <i class="fa-brands fa-github"></i> GitHub
+            </a>
+        </div>
+    </header>
+
+    <!-- Workspace -->
+    <main class="workspace">
+        <!-- Input / Schema Panel -->
+        <section class="panel">
+            <div class="panel-header">
+                <div class="title">
+                    <i class="fa-solid fa-code"></i> JSON Configuration Schema
+                </div>
+                <div class="form-group">
+                    <label for="templateSelect">Preset:</label>
+                    <select id="templateSelect" onchange="loadPreset(this.value)">
+                        <option value="brazilian_users">🇧🇷 Brazilian Users (CPF/CEP)</option>
+                        <option value="ecommerce">🛍️ E-Commerce Products</option>
+                        <option value="company">🏢 Company & Employees</option>
+                        <option value="nested_orders">📦 Orders & Nested Items</option>
+                        <option value="legacy">⚡ Legacy Demo</option>
+                    </select>
                 </div>
             </div>
-            <div class="jsonArea">
+            <div class="editor-container">
+                <div id="inputJson"></div>
+            </div>
+            <div class="toolbar">
+                <div class="form-group">
+                    <label for="qtd"><i class="fa-solid fa-list-ol"></i> Quantity:</label>
+                    <input id="qtd" type="number" min="1" max="5000" value="5" />
+                </div>
+                <div class="form-group">
+                    <label for="seed"><i class="fa-solid fa-dice"></i> Seed:</label>
+                    <input id="seed" type="number" placeholder="Random" style="width: 85px;" />
+                </div>
+                <button class="btn btn-primary" onclick="GenerateData()" style="margin-left: auto;">
+                    <i class="fa-solid fa-play"></i> Generate
+                </button>
+            </div>
+        </section>
+
+        <!-- Output / Results Panel -->
+        <section class="panel">
+            <div class="panel-header">
+                <div class="title">
+                    <i class="fa-solid fa-database"></i> Generated Mock Data
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span id="statsBadge" class="stats-badge">Ready</span>
+                    <button class="btn btn-secondary" onclick="copyOutput()" title="Copy JSON">
+                        <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                    <button class="btn btn-secondary" onclick="downloadJSON()" title="Download JSON">
+                        <i class="fa-solid fa-download"></i> JSON
+                    </button>
+                    <button class="btn btn-secondary" onclick="downloadCSV()" title="Export CSV">
+                        <i class="fa-solid fa-file-csv"></i> CSV
+                    </button>
+                </div>
+            </div>
+            <div class="editor-container">
                 <div id="outputJson"></div>
             </div>
+        </section>
+    </main>
+
+    <!-- Cheatsheet & Catalog Modal -->
+    <div id="catalogModal" class="modal-overlay" onclick="handleModalClick(event)">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Generator & Transforms Catalog
+                </div>
+                <button class="modal-close" onclick="closeCatalogModal()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input id="catalogSearch" class="search-bar" type="text" placeholder="Search generators, documents, dates, numbers..." oninput="filterCatalog(this.value)" />
+                <div id="catalogGrid" class="catalog-grid"></div>
+            </div>
         </div>
-    </body>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <i id="toastIcon" class="fa-solid fa-check"></i>
+        <span id="toastMsg">Notification</span>
+    </div>
+
     <script>
-        const go = new Go();
-        WebAssembly.instantiateStreaming(fetch("main.wasm"), go.importObject).then((result) => {
-            go.run(result.instance);
+        // Preset Schemas
+        const PRESETS = {
+            brazilian_users: {
+                "id": "uuid",
+                "name": "humanName:m",
+                "gender": "choice:m:f",
+                "email": "email:__name:empresa.com.br",
+                "cpf": "cpf:true",
+                "phone": "phone:br",
+                "birthDate": "date:02/01/2006:past:30",
+                "age": "age:18:65",
+                "address": "address",
+                "city": "city",
+                "state": "state:true",
+                "cep": "cep:true",
+                "active": "boolean:0.9"
+            },
+            ecommerce: {
+                "code": "pattern:PRD-####-!!",
+                "product": "product",
+                "category": "category",
+                "price": "price:15:450:2 | currency:R$ :true:2",
+                "stock": "integer:5:150",
+                "image": "imageUrl:400:300",
+                "rating": "float:3.5:5.0:1",
+                "tags": "chooseSeveral:2:true:Promoção:Frete Grátis:Importado:Novo:Destaque"
+            },
+            company: {
+                "id": "autoIncrement:1001",
+                "fullName": "humanName",
+                "jobTitle": "jobTitle",
+                "company": "company",
+                "email": "email:__fullName",
+                "salary": "number:3500:18000:float:2 | currency:R$ :true:2",
+                "joinedAt": "isoDate:past:4:true",
+                "creditCard": "creditCard"
+            },
+            nested_orders: {
+                "orderId": "randID:alnum:10:ORD-",
+                "createdAt": "isoDate:past:1",
+                "status": "choice:Pendente:Pago:Enviado:Entregue",
+                "customer": {
+                    "method": "object",
+                    "fields": {
+                        "name": "humanName",
+                        "email": "email",
+                        "city": "city"
+                    }
+                },
+                "items": {
+                    "method": "array",
+                    "of": {
+                        "method": "object",
+                        "fields": {
+                            "product": "product",
+                            "price": "price:20:200:2",
+                            "qty": "integer:1:5"
+                        }
+                    },
+                    "min": 1,
+                    "max": 3
+                }
+            },
+            legacy: {
+                "nome": "name:m",
+                "id": "number:10:25",
+                "cidade": "choise:Ouro Branco:Ouro Preto:Belo Horizonte",
+                "produtos": "choiseAny:r:Bala:Sorvete:Ovo:Arroz:Batata:Chocolate"
+            }
+        };
+
+        // Initialize JSON Editors
+        const inputJson = new JSONEditor(document.getElementById("inputJson"), {
+            mode: 'code',
+            modes: ['code', 'tree'],
+            mainMenuBar: true,
+            navigationBar: false
         });
 
-        function Generate(){
-            var data = inputJson.get()
-            var qtd = parseInt(document.getElementById("qtd").value);
-            result = GOGenerate(JSON.stringify(data),qtd);
-            outputJson.set(JSON.parse(result))
+        const outputJson = new JSONEditor(document.getElementById("outputJson"), {
+            mode: 'view',
+            modes: ['view', 'code'],
+            mainMenuBar: true,
+            navigationBar: false
+        });
 
+        // Set initial preset
+        inputJson.set(PRESETS.brazilian_users);
+
+        let wasmReady = false;
+        let catalogData = null;
+
+        // Initialize WebAssembly
+        const go = new Go();
+        const wasmPromise = WebAssembly.instantiateStreaming
+            ? WebAssembly.instantiateStreaming(fetch("main.wasm"), go.importObject)
+            : fetch("main.wasm")
+                .then(resp => resp.arrayBuffer())
+                .then(bytes => WebAssembly.instantiate(bytes, go.importObject));
+
+        wasmPromise.then(result => {
+            go.run(result.instance);
+            wasmReady = true;
+            showToast("WebAssembly engine initialized", "success");
+            loadCatalog();
+            GenerateData();
+        }).catch(err => {
+            console.error("WASM Load Error:", err);
+            showToast("Failed to load WebAssembly binary: " + err.message, "error");
+        });
+
+        function loadPreset(key) {
+            if (PRESETS[key]) {
+                inputJson.set(PRESETS[key]);
+                GenerateData();
+            }
         }
 
-        const inputJson = new JSONEditor(document.getElementById("inputJson"), {mode:'code'})
-        const outputJson = new JSONEditor(document.getElementById("outputJson"), {mode:'view'})
-        var start = {
-		"nome":"name:m",
-		"id":"number:10:25",
-		"cidade":"choise:Ouro Branco:Ouro Preto:Belo Horizonte",
-		"produtos":"choiseAny:r:Bala:Sorvete:Ovo:Arroz:Batata:Chocolate",
-		}
-        inputJson.set(start)
+        function GenerateData() {
+            if (!wasmReady || typeof GOGenerate !== "function") {
+                showToast("WebAssembly is still loading...", "error");
+                return;
+            }
 
+            try {
+                const schema = inputJson.get();
+                const qtd = parseInt(document.getElementById("qtd").value) || 1;
+                const seedInput = document.getElementById("seed").value;
+                const options = {};
+                if (seedInput !== "") {
+                    options.seed = parseInt(seedInput);
+                }
+
+                const startTime = performance.now();
+                const resultStr = GOGenerate(JSON.stringify(schema), qtd, JSON.stringify(options));
+                const endTime = performance.now();
+                const duration = (endTime - startTime).toFixed(1);
+
+                const result = JSON.parse(resultStr);
+                if (result.error) {
+                    showToast(result.error, "error");
+                    return;
+                }
+
+                outputJson.set(result);
+                const bytes = new Blob([resultStr]).size;
+                document.getElementById("statsBadge").innerText = `${qtd} records • ${duration}ms • ${(bytes/1024).toFixed(1)} KB`;
+            } catch (err) {
+                showToast("Invalid JSON schema: " + err.message, "error");
+            }
+        }
+
+        function copyOutput() {
+            try {
+                const data = outputJson.get();
+                navigator.clipboard.writeText(JSON.stringify(data, null, 2));
+                showToast("Copied to clipboard!", "success");
+            } catch (e) {
+                showToast("Failed to copy", "error");
+            }
+        }
+
+        function downloadJSON() {
+            try {
+                const data = outputJson.get();
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `mock_data_${Date.now()}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast("JSON downloaded", "success");
+            } catch (e) {
+                showToast("Failed to download JSON", "error");
+            }
+        }
+
+        function downloadCSV() {
+            try {
+                const data = outputJson.get();
+                if (!Array.isArray(data) || data.length === 0) {
+                    showToast("No tabular data to export", "error");
+                    return;
+                }
+
+                const headers = Object.keys(data[0]);
+                const csvRows = [headers.join(",")];
+
+                for (const row of data) {
+                    const values = headers.map(h => {
+                        let val = row[h];
+                        if (typeof val === "object" && val !== null) {
+                            val = JSON.stringify(val);
+                        }
+                        const escaped = ('' + (val ?? '')).replace(/"/g, '""');
+                        return `"${escaped}"`;
+                    });
+                    csvRows.push(values.join(","));
+                }
+
+                const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `mock_data_${Date.now()}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast("CSV downloaded", "success");
+            } catch (e) {
+                showToast("Failed to export CSV", "error");
+            }
+        }
+
+        // Cheatsheet Catalog
+        function loadCatalog() {
+            if (typeof GOGetCatalog === "function") {
+                try {
+                    catalogData = JSON.parse(GOGetCatalog());
+                    renderCatalog(catalogData.generators);
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+        }
+
+        function renderCatalog(items) {
+            const grid = document.getElementById("catalogGrid");
+            grid.innerHTML = "";
+            items.forEach(item => {
+                const card = document.createElement("div");
+                card.className = "catalog-card";
+                card.onclick = () => copyExample(item.example);
+                card.innerHTML = `
+                    <div class="category">${item.category}</div>
+                    <div class="name">${item.name} <i class="fa-regular fa-copy" style="font-size: 11px;"></i></div>
+                    <div class="desc">${item.description}</div>
+                    <div class="example">${item.example}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function filterCatalog(query) {
+            if (!catalogData) return;
+            const q = query.toLowerCase();
+            const filtered = catalogData.generators.filter(item =>
+                item.name.toLowerCase().includes(q) ||
+                item.category.toLowerCase().includes(q) ||
+                item.description.toLowerCase().includes(q) ||
+                item.example.toLowerCase().includes(q)
+            );
+            renderCatalog(filtered);
+        }
+
+        function copyExample(example) {
+            navigator.clipboard.writeText(example);
+            showToast(`Copied "${example}" to clipboard`, "success");
+        }
+
+        function openCatalogModal() {
+            document.getElementById("catalogModal").classList.add("active");
+        }
+
+        function closeCatalogModal() {
+            document.getElementById("catalogModal").classList.remove("active");
+        }
+
+        function handleModalClick(e) {
+            if (e.target.id === "catalogModal") {
+                closeCatalogModal();
+            }
+        }
+
+        function showToast(msg, type = "success") {
+            const toast = document.getElementById("toast");
+            const icon = document.getElementById("toastIcon");
+            const text = document.getElementById("toastMsg");
+            
+            text.innerText = msg;
+            toast.className = `toast show ${type}`;
+            icon.className = type === "success" ? "fa-solid fa-check" : "fa-solid fa-triangle-exclamation";
+
+            setTimeout(() => {
+                toast.classList.remove("show");
+            }, 3000);
+        }
     </script>
+</body>
 </html>
